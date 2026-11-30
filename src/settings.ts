@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { DEFAULT_MAPPING, safeFolder, validateMapping, type Mapping } from './model';
 import { PRO_UI } from './pro';
 import type DiaroBackupImportPlugin from './main';
@@ -38,7 +38,7 @@ export class DiaroBackupImportSettingTab extends PluginSettingTab {
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{ name: 'Import folder', desc: 'Default folder for new notes, photos and reviews. You can change it in the import window.', control: { type: 'text', key: 'folder', defaultValue: DEFAULT_SETTINGS.folder } },
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'diaro-backup-import', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 	async setControlValue(key: string, value: unknown): Promise<void> {
