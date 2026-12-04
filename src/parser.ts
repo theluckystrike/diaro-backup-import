@@ -21,14 +21,17 @@ const MAX_ENTRIES = 20000;
 
 /** Check a relative archive path before the ZIP reader or the vault writer uses it. */
 export function safeArchivePath(path: string): boolean {
+	if (typeof path !== 'string') return false;
 	return path.length > 0 && !path.includes('\\') && !Array.from(path).some((c) => c.charCodeAt(0) < 32) && !path.startsWith('/') && !path.includes(':') && path.split('/').every((s) => s !== '..' && s !== '.');
 }
 
 /** Read the version 2 tables. No XML field is used to build a DOM element. */
 export function parseXml(xml: string): Journal {
-	if (xml.length > MAX_XML) throw new Error('The XML file exceeds 16 MiB.');
-	if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XML document types and entities are not supported.');
-	const doc = new DOMParser().parseFromString(xml, 'application/xml');
+	if (typeof xml !== 'string') throw new Error('The XML file is not valid.');
+	const cleanXml = xml.replace(/^\uFEFF/, '');
+	if (cleanXml.length > MAX_XML) throw new Error('The XML file exceeds 16 MiB.');
+	if (/<!DOCTYPE|<!ENTITY/i.test(cleanXml)) throw new Error('XML document types and entities are not supported.');
+	const doc = new DOMParser().parseFromString(cleanXml, 'application/xml');
 	if (doc.querySelector('parsererror') || !doc.documentElement) throw new Error('The XML file is not valid.');
 	const root = doc.documentElement;
 	if (root.getAttribute('version') !== '2') throw new Error('Select a version 2 Diaro backup.');

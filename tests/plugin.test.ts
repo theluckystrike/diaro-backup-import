@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, TFile } from 'obsidian-test-mocks/obsidian';
 import DiaroBackupImportPlugin from '../src/main';
 import { readBackup } from '../src/archive';
-import { prepareImport, writeImport, comparePlan } from '../src/importer';
+import { findExisting, prepareImport, sameBytes, writeImport, comparePlan } from '../src/importer';
 import { DEFAULT_MAPPING } from '../src/model';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
 import { bindPro, resetPro, SPONSORS } from '../src/pro';
@@ -58,4 +58,17 @@ describe('vault import and Pro access',()=>{
 		const {app,plugin}=setup();const b=fixture();b.entries=[{...b.entries[0]!,id:'a/b'},{...b.entries[0]!,id:'a:b'}];await expect(plugin.prepare(b,'Journal',DEFAULT_MAPPING)).rejects.toThrow('same safe output path');expect(app.vault.getFiles()).toHaveLength(0);
 	});
 	it('Sponsors config matches the reference',()=>{expect(SPONSORS).toMatchObject({clientId:'Ov23lic5UPGPZqhBlBGg',sponsorLogin:'theluckystrike',minMonthlyUsd:5,oneTimeUsd:15,oneTimeMonths:0,scope:'read:user'});});
+	it('handles BOM frontmatter, empty ZIPs, array settings, and repeated onunload',async()=>{
+		const {app,plugin}=setup({'Journal/bom.md':'\uFEFF---\r\ndiaro_uid: bom-1\r\ndiaro_source_hash: abc\r\n---\r\nBody'});
+		expect(await findExisting(app.vault as never,'Journal')).toEqual([{id:'bom-1',hash:'abc',path:'Journal/bom.md'}]);
+		expect(sameBytes(null as never,new Uint8Array([1]))).toBe(false);
+		expect(()=>readBackup(new Uint8Array())).toThrow('Cannot read the ZIP backup');
+		expect(()=>readBackup(null as never)).toThrow('Cannot read the ZIP backup');
+		expect(normalizeSettings([] as never)).toEqual(DEFAULT_SETTINGS);
+		pro(true);
+		await expect(plugin.savePreset(null as never,DEFAULT_MAPPING)).rejects.toThrow('preset name');
+		plugin.onunload();
+		plugin.onunload();
+		expect(plugin.pro).toBeNull();
+	});
 });

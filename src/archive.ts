@@ -55,6 +55,7 @@ function crc32(bytes: Uint8Array): number {
 
 /** Open only the XML and photo files. Reject unsafe names and bounded expansion. */
 export function readBackup(bytes: Uint8Array): Backup {
+	if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw new Error('Cannot read the ZIP backup. Use an unencrypted ZIP.');
 	if (bytes.length > MAX_ZIP) throw new Error('The ZIP file exceeds 64 MiB.');
 	let total = 0;
 	let count = 0;

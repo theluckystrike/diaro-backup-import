@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from 'obsidian';
-import { cleanHtml, entryBody, DEFAULT_MAPPING, markdown, notePath, photoPath, safeFolder, sourceHash, validateMapping, monthlyReview, tagName } from '../src/model';
-import { parseXml } from '../src/parser';
+import { cleanHtml, compareSources, entryBody, DEFAULT_MAPPING, markdown, notePath, photoPath, safeFolder, safeSegment, sourceHash, validateMapping, validProperty, monthlyReview, tagName } from '../src/model';
+import { parseXml, safeArchivePath } from '../src/parser';
 const entry = () => parseXml('<backup version="2"><table name="diaro_entries"><row><uid>a</uid><date>0</date><title>Tea: today</title><text>Line one\nLine two</text></row></table></backup>').entries[0]!;
 describe('note conversion and mapping', () => {
 	it('keeps long Unicode file names below 255 bytes', () => {
@@ -50,5 +50,25 @@ describe('note conversion and mapping', () => {
 	it('creates a dated review with sorted links and tags', () => {
 		const text=monthlyReview('2024-09',[{day:'2024-09-02',title:'Tea',path:'Journal/Tea.md',tags:['Family']},{day:'2024-09-01',title:'Walk',path:'Journal/Walk.md',tags:['Family','Travel']}]);
 		expect(text).toContain('2 journal entries.'); expect(text.indexOf('Walk.md')).toBeLessThan(text.indexOf('Tea.md')); expect(text).toContain('## Tags\n\n- Family\n- Travel');
+	});
+	it('handles BOM, CRLF/CR, NaN limits, and null inputs defensively', () => {
+		const bomXml='\uFEFF<?xml version="1.0" encoding="UTF-8"?><backup version="2"><table name="diaro_entries"><row><uid>b</uid><date>0</date><title>Morning</title><text>A\r\nB\rC</text></row></table></backup>';
+		expect(parseXml(bomXml).entries[0]?.id).toBe('b');
+		expect(() => parseXml(null as never)).toThrow('not valid');
+		expect(safeArchivePath(null as never)).toBe(false);
+		expect(safeSegment(null as never)).toBe('Untitled');
+		expect(safeSegment('\uFEFF' + 'a'.repeat(100), Number.NaN)).toHaveLength(80);
+		expect(safeSegment('a'.repeat(100), -5)).toHaveLength(80);
+		expect(safeFolder('\uFEFFJournal/Notes')).toBe('Journal/Notes');
+		expect(() => safeFolder(null as never)).toThrow();
+		expect(entryBody(null as never)).toBe('');
+		expect(entryBody('\uFEFFLine 1\r\nLine 2\rLine 3')).toBe('Line 1\nLine 2\nLine 3');
+		expect(entryBody('\uFEFF<b>Bold</b>\r\nNext\rEnd')).toContain('**Bold**');
+		expect(cleanHtml(null as never)).toBe('');
+		expect(tagName(null as never)).toBe('');
+		expect(validProperty(null as never)).toBe(false);
+		expect(() => validateMapping(null as never)).toThrow();
+		expect(compareSources(null as never, null as never)).toEqual({ added: [], changed: [], unchanged: [], absent: [] });
+		expect(monthlyReview(null as never, null as never)).toContain('0 journal entries.');
 	});
 });

@@ -10,7 +10,7 @@ export interface DiaroBackupImportSettings { folder: string; mapping: Mapping; p
 export const DEFAULT_SETTINGS: DiaroBackupImportSettings = { folder: 'Diaro import', mapping: { ...DEFAULT_MAPPING }, presets: [] };
 
 function normalizeMapping(saved: unknown): Mapping {
-	if (typeof saved !== 'object' || saved === null) return { ...DEFAULT_MAPPING };
+	if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return { ...DEFAULT_MAPPING };
 	const row = saved as Partial<Mapping>;
 	const mapping: Mapping = {
 		noteName: row.noteName === 'date-id' ? 'date-id' : 'date-title',
@@ -22,7 +22,7 @@ function normalizeMapping(saved: unknown): Mapping {
 	try { validateMapping(mapping); return mapping; } catch { return { ...DEFAULT_MAPPING }; }
 }
 export function normalizeSettings(saved: unknown): DiaroBackupImportSettings {
-	const s = typeof saved === 'object' && saved !== null ? saved as Partial<DiaroBackupImportSettings> : {};
+	const s = typeof saved === 'object' && saved !== null && !Array.isArray(saved) ? saved as Partial<DiaroBackupImportSettings> : {};
 	let folder = DEFAULT_SETTINGS.folder;
 	try { if (typeof s.folder === 'string') folder = safeFolder(s.folder); } catch { /* Use the default folder. */ }
 	const presets = Array.isArray(s.presets) ? s.presets.filter((p): p is Preset => typeof p === 'object' && p !== null && typeof p.name === 'string' && p.name.trim().length > 0).slice(0, 20).map((p) => ({ name: p.name.slice(0, 60), mapping: normalizeMapping(p.mapping) })) : [];

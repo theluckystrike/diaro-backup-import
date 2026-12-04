@@ -31,12 +31,16 @@ export default class DiaroBackupImportPlugin extends Plugin {
 		this.register(pro.onChange(() => { this.tab?.update(); for (const modal of this.modals) modal.updatePro(); }));
 		this.addCommand({ id: 'import-backup', name: TEXT.title, callback: () => { this.openImport(); } });
 		this.app.workspace.onLayoutReady(() => {
+			if (!this.pro) return;
 			void pro.refresh();
 			this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
 		});
 	}
 	onunload(): void {
 		this.closeImportWindows();
+		this.importing = false;
+		this.tab = null;
+		this.pro = null;
 		resetPro();
 	}
 	closeImportWindows(): void {
@@ -62,7 +66,7 @@ export default class DiaroBackupImportPlugin extends Plugin {
 	async savePreset(name: string, mapping: Mapping): Promise<boolean> {
 		if (!isPro()) { proNotice(TEXT.needPreset); return false; }
 		validateMapping(mapping);
-		const clean = name.trim().slice(0, 60);
+		const clean = typeof name === 'string' ? name.trim().slice(0, 60) : '';
 		if (!clean) throw new Error('Enter a preset name.');
 		this.settings.presets = [...this.settings.presets.filter((p) => p.name !== clean), { name: clean, mapping: { ...mapping } }].slice(-20);
 		await this.saveSettings();

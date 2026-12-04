@@ -15,6 +15,7 @@ export interface ImportPlan {
 export interface ImportResult { created: number; skipped: number; photos: number; reviews: number; errors: string[] }
 
 export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+	if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
 	return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
@@ -33,7 +34,7 @@ export async function findExisting(vault: Vault, folder: string): Promise<Existi
 	const result: Existing[] = [];
 	for (const file of vault.getMarkdownFiles()) {
 		if (!file.path.startsWith(`${folder}/`) || file.path.startsWith(`${folder}/reviews/`)) continue;
-		const text = await vault.cachedRead(file);
+		const text = (await vault.cachedRead(file)).replace(/^\uFEFF/, '');
 		const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
 		if (!match) continue;
 		let props: unknown;
@@ -110,7 +111,8 @@ export async function writeImport(vault: Vault, plan: ImportPlan, reviews: boole
 					if (file) {
 						if (!(file instanceof TFile) || !sameBytes(new Uint8Array(await vault.readBinary(file)), bytes)) throw new Error(`A different file exists at photo path ${path}.`);
 					} else {
-						await folderExists(vault, path.slice(0, path.lastIndexOf('/')));
+						const slash = path.lastIndexOf('/');
+						if (slash > 0) await folderExists(vault, path.slice(0, slash));
 						await vault.createBinary(path, new Uint8Array(bytes).buffer);
 						result.photos++;
 					}
